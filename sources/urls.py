@@ -5,11 +5,14 @@ from . import views
 app_name = "sources"
 
 urlpatterns = [
-    path("", views.sources_list, name="list"),
-    path("search/", views.sources_search, name="search"),
-    path("create/", views.source_create, name="create"),
-    path("<int:source_id>/", views.source_detail, name="detail"),
-    path("<int:source_id>/edit/", views.source_edit, name="edit"),
+    path("", views.SourceListView.as_view(), name="list"),
+    path("search/", views.SourceSearchView.as_view(), name="search"),
+    path("create/", views.SourceCreateView.as_view(), name="create"),
+    path("<int:source_id>/", views.SourceDetailView.as_view(),
+         name="detail"),
+    path("<int:source_id>/edit/", views.SourceUpdateView.as_view(),
+         name="edit"),
     path("<int:source_id>/exclude/", views.source_exclude, name="exclude"),
-    path("<int:source_id>/delete/", views.source_delete, name="delete"),
+    path("<int:source_id>/delete/", views.SourceDeleteView.as_view(),
+         name="delete"),
 ]

@@ -104,7 +104,8 @@ Source
 
 ## Страницы веб-интерфейса
 
-- `/` — главная страница с навигацией (`homepage.views.index`);
+- `/` — главная страница с навигацией (`HomePageView`);
+- `/about/` — страница о сервисе (`AboutView`);
 - `/researches/` — список исследований (`researches_list`);
 - `/researches/<slug:slug>/` — исследование, его источники
   и статистика (`research_detail`);
@@ -242,6 +243,34 @@ python db/import_sqlite_to_orm.py
 
 Загруженные файлы хранятся в `MEDIA_ROOT = media/` (в Git не попадают),
 в режиме разработки раздаются по `MEDIA_URL = /media/`. Нужен Pillow.
+
+## Классовые представления (ПР13)
+
+Все страницы, кроме `source_exclude` (одно POST-действие) и обработчика
+404, сделаны на CBV:
+
+- `HomePageView`, `AboutView`, `StatisticsView` — `TemplateView`
+  (`/`, `/about/`, `/statistics/`);
+- `ResearchListView`, `SourceListView`, `SourceSearchView`,
+  `UserListView` — `ListView` с `get_queryset()` (фильтры, поиск,
+  сортировка) и `paginate_by`;
+- `ResearchDetailView`, `SourceDetailView`, `UserDetailView` —
+  `DetailView` (поиск по `slug` или `pk_url_kwarg`, 404 при отсутствии);
+- `ResearchCreateView`, `ResearchUpdateView`, `SourceCreateView`,
+  `SourceUpdateView` — `CreateView`/`UpdateView` с прежними формами,
+  `SourceCreateView.get_initial()` подставляет исследование;
+- `SourceDeleteView` — `DeleteView` со страницей подтверждения.
+
+Примесь `sourcehub.utils.DataMixin` выносит общие операции:
+
+- `title_page` — заголовок страницы, попадает в `<title>` и `<h1>`;
+- `paginate_by = 5` по умолчанию для всех списков;
+- `extra_context` — статические данные (описание страницы);
+- `query_string` — GET-параметры без `page` для ссылок пагинации;
+- `get_mixin_context()` — добавление своих значений и динамического
+  заголовка (например, название источника на его странице).
+
+Сообщения после сохранения и удаления выводит `SuccessMessageMixin`.
 
 ## Административная панель
 

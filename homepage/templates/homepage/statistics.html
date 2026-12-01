@@ -1,9 +1,7 @@
 {% extends "base.html" %}
 
-{% block title %}Статистика{% endblock %}
-
 {% block content %}
-    <h1>Статистика</h1>
+    <h1>{{ title }}</h1>
     <div class="row mb-4">
         <div class="col-md-3"><div class="stat-card">Источников: <b>{{ totals.sources_count }}</b></div></div>
         <div class="col-md-3"><div class="stat-card">Средний год: <b>{{ totals.average_year|floatformat:1|default:"—" }}</b></div></div>

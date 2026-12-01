@@ -1,13 +1,18 @@
 from django.contrib import messages
-from django.core.paginator import Paginator
+from django.contrib.messages.views import SuccessMessageMixin
 from django.db.models import Q
-from django.shortcuts import get_object_or_404, redirect, render
-from django.urls import reverse
+from django.shortcuts import get_object_or_404, redirect
 from django.views.decorators.http import require_POST
-
-from homepage.views import not_found
+from django.views.generic import (
+    CreateView,
+    DeleteView,
+    DetailView,
+    ListView,
+    UpdateView,
+)
 
 from researches.models import Research
+from sourcehub.utils import DataMixin
 
 from .forms import SourceFilterForm, SourceForm
 from .models import Source
@@ -20,105 +25,126 @@ SORT_FIELDS = {
 }
 
 
-def sources_list(request):
-    form = SourceFilterForm(request.GET or None)
-    sources = Source.objects.with_related()
-    sort = "new"
-    if form.is_valid():
-        data = form.cleaned_data
-        if data["research"]:
-            sources = sources.filter(research=data["research"])
-        if data["user"]:
-            sources = sources.filter(user=data["user"])
-        if data["status"]:
-            sources = sources.filter(status=data["status"])
-        if data["year_from"]:
-            sources = sources.filter(year__gte=data["year_from"])
-        if data["year_to"]:
-            sources = sources.filter(year__lte=data["year_to"])
-        if data["fresh"]:
-            sources = sources.fresh()
-        sort = data["sort"] or "new"
-    elif form.is_bound:
-        # при ошибках в форме показываем пустой список, а не всё подряд
-        sources = sources.none()
-    sources = sources.order_by(*SORT_FIELDS[sort])
+class SourceListView(DataMixin, ListView):
+    model = Source
+    template_name = "sources/source_list.html"
+    context_object_name = "sources"
+    title_page = "Источники"
+    extra_context = {"page_description": "Фильтр, сортировка и поиск"}
 
-    page_obj = Paginator(sources, 5).get_page(request.GET.get("page"))
-    params = request.GET.copy()
-    params.pop("page", None)
-    context = {
-        "form": form,
-        "page_obj": page_obj,
-        "sources": page_obj.object_list,
-        "total": sources.count(),
-        "query_string": params.urlencode(),
-    }
-    return render(request, "sources/source_list.html", context)
+    def get_queryset(self):
+        self.form = SourceFilterForm(self.request.GET or None)
+        sources = Source.objects.with_related()
+        sort = "new"
+        if self.form.is_valid():
+            data = self.form.cleaned_data
+            if data["research"]:
+                sources = sources.filter(research=data["research"])
+            if data["user"]:
+                sources = sources.filter(user=data["user"])
+            if data["status"]:
+                sources = sources.filter(status=data["status"])
+            if data["year_from"]:
+                sources = sources.filter(year__gte=data["year_from"])
+            if data["year_to"]:
+                sources = sources.filter(year__lte=data["year_to"])
+            if data["fresh"]:
+                sources = sources.fresh()
+            sort = data["sort"] or "new"
+        elif self.form.is_bound:
+            # при ошибках в форме показываем пустой список, а не всё подряд
+            sources = sources.none()
+        return sources.order_by(*SORT_FIELDS[sort])
 
-
-def sources_search(request):
-    query = request.GET.get("q", "").strip()
-    author_start = request.GET.get("author", "").strip()
-    sources = Source.objects.none()
-    searched = bool(query or author_start)
-    if query:
-        sources = Source.objects.filter(
-            Q(title__icontains=query) | Q(author__icontains=query)
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        return self.get_mixin_context(
+            context, form=self.form, total=context["paginator"].count
         )
-    if author_start:
-        found = Source.objects.filter(author__istartswith=author_start)
-        sources = sources & found if query else found
-    sources = sources.with_related()
-    context = {
-        "sources": sources,
-        "query": query,
-        "author": author_start,
-        "searched": searched,
-    }
-    return render(request, "sources/source_search.html", context)
 
 
-def source_detail(request, source_id):
-    source = (
-        Source.objects.with_related()
-        .filter(pk=source_id)
-        .first()
-    )
-    if source is None:
-        return not_found(
-            request, "Источник не найден",
-            reverse("sources:list"), "к источникам",
+class SourceSearchView(DataMixin, ListView):
+    template_name = "sources/source_search.html"
+    context_object_name = "sources"
+    title_page = "Поиск источников"
+    paginate_by = None
+
+    def get_queryset(self):
+        query = self.request.GET.get("q", "").strip()
+        author_start = self.request.GET.get("author", "").strip()
+        sources = Source.objects.none()
+        if query:
+            sources = Source.objects.filter(
+                Q(title__icontains=query) | Q(author__icontains=query)
+            )
+        if author_start:
+            found = Source.objects.filter(author__istartswith=author_start)
+            sources = sources & found if query else found
+        return sources.with_related()
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        query = self.request.GET.get("q", "").strip()
+        author = self.request.GET.get("author", "").strip()
+        return self.get_mixin_context(
+            context, query=query, author=author,
+            searched=bool(query or author),
         )
-    return render(request, "sources/source_detail.html", {"source": source})
 
 
-def source_create(request):
-    initial = {}
-    research_slug = request.GET.get("research")
-    if research_slug:
-        research = Research.objects.filter(slug=research_slug).first()
+class SourceDetailView(DataMixin, DetailView):
+    object: Source
+    model = Source
+    template_name = "sources/source_detail.html"
+    context_object_name = "source"
+    pk_url_kwarg = "source_id"
+
+    def get_queryset(self):
+        return Source.objects.with_related()
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        return self.get_mixin_context(context, title=self.object.title)
+
+
+class SourceCreateView(SuccessMessageMixin, DataMixin, CreateView):
+    model = Source
+    form_class = SourceForm
+    template_name = "sources/source_form.html"
+    title_page = "Новый источник"
+    success_message = "Источник «%(title)s» добавлен"
+
+    def get_initial(self):
+        # если пришли со страницы исследования, подставляем его
+        initial = super().get_initial()
+        slug = self.request.GET.get("research")
+        research = Research.objects.filter(slug=slug).first()
         if research:
-            initial = {"research": research, "user": research.user}
-    form = SourceForm(request.POST or None, initial=initial)
-    if form.is_valid():
-        source = form.save()
-        messages.success(request, f"Источник «{source.title}» добавлен")
-        return redirect(source.get_absolute_url())
-    context = {"form": form, "title": "Новый источник"}
-    return render(request, "sources/source_form.html", context)
+            initial.update({"research": research, "user": research.user})
+        return initial
 
 
-def source_edit(request, source_id):
-    source = get_object_or_404(Source, pk=source_id)
-    form = SourceForm(request.POST or None, instance=source)
-    if form.is_valid():
-        form.save()
-        messages.success(request, "Изменения сохранены")
-        return redirect(source.get_absolute_url())
-    context = {"form": form, "title": "Редактирование источника",
-               "source": source}
-    return render(request, "sources/source_form.html", context)
+class SourceUpdateView(SuccessMessageMixin, DataMixin, UpdateView):
+    model = Source
+    form_class = SourceForm
+    template_name = "sources/source_form.html"
+    context_object_name = "source"
+    pk_url_kwarg = "source_id"
+    title_page = "Редактирование источника"
+    success_message = "Изменения сохранены"
+
+
+class SourceDeleteView(SuccessMessageMixin, DataMixin, DeleteView):
+    object: Source
+    model = Source
+    template_name = "sources/source_confirm_delete.html"
+    context_object_name = "source"
+    pk_url_kwarg = "source_id"
+    title_page = "Удаление источника"
+    success_message = "Источник удалён"
+
+    def get_success_url(self):
+        return self.object.research.get_absolute_url()
 
 
 @require_POST
@@ -132,15 +158,3 @@ def source_exclude(request, source_id):
         messages.warning(request, "Источник исключён из исследования")
     source.save(update_fields=["status"])
     return redirect(source.get_absolute_url())
-
-
-def source_delete(request, source_id):
-    source = get_object_or_404(Source, pk=source_id)
-    if request.method == "POST":
-        research = source.research
-        source.delete()
-        messages.success(request, "Источник удалён")
-        return redirect(research.get_absolute_url())
-    return render(
-        request, "sources/source_confirm_delete.html", {"source": source}
-    )

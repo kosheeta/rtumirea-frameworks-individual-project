@@ -1,9 +1,7 @@
 {% extends "base.html" %}
 
-{% block title %}Поиск источников{% endblock %}
-
 {% block content %}
-    <h1>Поиск источников</h1>
+    <h1>{{ title }}</h1>
     <form method="get" class="row g-2 mb-4">
         <div class="col-md-6">
             <input name="q" value="{{ query }}" class="form-control" placeholder="Слово в авторе или названии">

@@ -1,10 +1,11 @@
 {% extends "base.html" %}
 
-{% block title %}Источники{% endblock %}
-
 {% block content %}
     <div class="d-flex justify-content-between align-items-center">
-        <h1>Источники</h1>
+        <div>
+            <h1>{{ title }}</h1>
+            <p class="text-muted mb-0">{{ page_description }}</p>
+        </div>
         <div>
             <a href="{% url 'sources:search' %}" class="btn btn-outline-primary">Поиск</a>
             <a href="{% url 'sources:create' %}" class="btn btn-primary">Добавить источник</a>

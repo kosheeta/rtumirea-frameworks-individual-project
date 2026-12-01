@@ -1,9 +1,8 @@
-from django.contrib import messages
+from django.contrib.messages.views import SuccessMessageMixin
 from django.db.models import Avg, Count, Max, Min
-from django.shortcuts import get_object_or_404, redirect, render
-from django.urls import reverse
+from django.views.generic import CreateView, DetailView, ListView, UpdateView
 
-from homepage.views import not_found
+from sourcehub.utils import DataMixin
 from sources.models import Source
 from users.models import User
 
@@ -17,72 +16,78 @@ SORT_FIELDS = {
 }
 
 
-def researches_list(request):
-    query = request.GET.get("q", "").strip()
-    user_id = request.GET.get("user", "").strip()
-    sort = request.GET.get("sort", "title")
-    researches = Research.objects.select_related("user").annotate(
-        sources_count=Count("sources")
-    )
-    if query:
-        researches = researches.filter(title__icontains=query)
-    if user_id.isdigit():
-        researches = researches.filter(user_id=int(user_id))
-    researches = researches.order_by(
-        *SORT_FIELDS.get(sort, SORT_FIELDS["title"])
-    )
-    context = {
-        "researches": researches,
-        "users": User.objects.all(),
-        "query": query,
-        "selected_user": user_id,
-        "sort": sort,
-    }
-    return render(request, "researches/research_list.html", context)
+class ResearchListView(DataMixin, ListView):
+    model = Research
+    template_name = "researches/research_list.html"
+    context_object_name = "researches"
+    title_page = "Исследования"
+    paginate_by = 6
 
-
-def research_detail(request, slug):
-    try:
-        research = Research.objects.select_related("user").get(slug=slug)
-    except Research.DoesNotExist:
-        return not_found(
-            request, "Исследование не найдено",
-            reverse("researches:list"), "к исследованиям",
+    def get_queryset(self):
+        query = self.request.GET.get("q", "").strip()
+        user_id = self.request.GET.get("user", "").strip()
+        sort = self.request.GET.get("sort", "title")
+        researches = Research.objects.select_related("user").annotate(
+            sources_count=Count("sources")
         )
-    sources = Source.objects.filter(research=research).not_excluded()
-    sources = sources.select_related("user")
-    stats = sources.aggregate(
-        count=Count("id"),
-        average_year=Avg("year"),
-        oldest_year=Min("year"),
-        newest_year=Max("year"),
-    )
-    relevances = [source.get_relevance() for source in sources]
-    stats["actual_count"] = relevances.count("актуальный")
-    stats["outdated_count"] = relevances.count("устаревший")
-    context = {"research": research, "sources": sources, "stats": stats}
-    return render(request, "researches/research_detail.html", context)
+        if query:
+            researches = researches.filter(title__icontains=query)
+        if user_id.isdigit():
+            researches = researches.filter(user_id=int(user_id))
+        return researches.order_by(
+            *SORT_FIELDS.get(sort, SORT_FIELDS["title"])
+        )
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        return self.get_mixin_context(
+            context,
+            users=User.objects.all(),
+            query=self.request.GET.get("q", ""),
+            selected_user=self.request.GET.get("user", ""),
+            sort=self.request.GET.get("sort", "title"),
+        )
 
 
-def research_create(request):
-    form = ResearchForm(request.POST or None, request.FILES or None)
-    if form.is_valid():
-        research = form.save()
-        messages.success(request, "Исследование создано")
-        return redirect(research.get_absolute_url())
-    context = {"form": form, "title": "Новое исследование"}
-    return render(request, "researches/research_form.html", context)
+class ResearchDetailView(DataMixin, DetailView):
+    object: Research
+    model = Research
+    template_name = "researches/research_detail.html"
+    context_object_name = "research"
+
+    def get_queryset(self):
+        return Research.objects.select_related("user")
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        sources = Source.objects.filter(research=self.object).not_excluded()
+        sources = sources.select_related("user")
+        stats = sources.aggregate(
+            count=Count("id"),
+            average_year=Avg("year"),
+            oldest_year=Min("year"),
+            newest_year=Max("year"),
+        )
+        relevances = [source.get_relevance() for source in sources]
+        stats["actual_count"] = relevances.count("актуальный")
+        stats["outdated_count"] = relevances.count("устаревший")
+        return self.get_mixin_context(
+            context, title=self.object.title, sources=sources, stats=stats
+        )
 
 
-def research_edit(request, slug):
-    research = get_object_or_404(Research, slug=slug)
-    form = ResearchForm(
-        request.POST or None, request.FILES or None, instance=research
-    )
-    if form.is_valid():
-        research = form.save()
-        messages.success(request, "Изменения сохранены")
-        return redirect(research.get_absolute_url())
-    context = {"form": form, "title": "Редактирование исследования",
-               "research": research}
-    return render(request, "researches/research_form.html", context)
+class ResearchCreateView(SuccessMessageMixin, DataMixin, CreateView):
+    model = Research
+    form_class = ResearchForm
+    template_name = "researches/research_form.html"
+    title_page = "Новое исследование"
+    success_message = "Исследование создано"
+
+
+class ResearchUpdateView(SuccessMessageMixin, DataMixin, UpdateView):
+    model = Research
+    form_class = ResearchForm
+    template_name = "researches/research_form.html"
+    context_object_name = "research"
+    title_page = "Редактирование исследования"
+    success_message = "Изменения сохранены"

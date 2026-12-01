@@ -1,30 +1,37 @@
 from django.db.models import Count
-from django.shortcuts import render
-from django.urls import reverse
+from django.views.generic import DetailView, ListView
 
-from homepage.views import not_found
+from sourcehub.utils import DataMixin
 
 from .models import User
 
 
-def users_list(request):
-    users = User.objects.annotate(
-        researches_count=Count("researches", distinct=True),
-        sources_count=Count("sources", distinct=True),
-    ).order_by("name")
-    return render(request, "users/user_list.html", {"users": users})
+class UserListView(DataMixin, ListView):
+    template_name = "users/user_list.html"
+    context_object_name = "users"
+    title_page = "Пользователи"
+    paginate_by = 10
+
+    def get_queryset(self):
+        return User.objects.annotate(
+            researches_count=Count("researches", distinct=True),
+            sources_count=Count("sources", distinct=True),
+        ).order_by("name")
 
 
-def user_detail(request, user_id):
-    user = User.objects.filter(pk=user_id).first()
-    if user is None:
-        return not_found(
-            request, "Пользователь не найден",
-            reverse("users:list"), "к пользователям",
+class UserDetailView(DataMixin, DetailView):
+    object: User
+    model = User
+    template_name = "users/user_detail.html"
+    context_object_name = "user_obj"
+    pk_url_kwarg = "user_id"
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        user = self.object
+        return self.get_mixin_context(
+            context,
+            title=user.name,
+            researches=user.researches.order_by("title"),
+            sources_count=user.sources.count(),
         )
-    context = {
-        "user_obj": user,
-        "researches": user.researches.order_by("title"),
-        "sources_count": user.sources.count(),
-    }
-    return render(request, "users/user_detail.html", context)

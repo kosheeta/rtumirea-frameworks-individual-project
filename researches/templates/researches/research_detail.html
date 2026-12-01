@@ -1,7 +1,5 @@
 {% extends "base.html" %}
 
-{% block title %}{{ research.title }}{% endblock %}
-
 {% block content %}
     {% if research.cover %}
         <img src="{{ research.cover.url }}" alt="{{ research.title }}" class="research-cover mb-3">

@@ -15,6 +15,8 @@
                href="{% url 'users:list' %}">Пользователи</a>
             <a class="nav-link {% if request.resolver_match.url_name == 'statistics' %}active{% endif %}"
                href="{% url 'homepage:statistics' %}">Статистика</a>
+            <a class="nav-link {% if request.resolver_match.url_name == 'about' %}active{% endif %}"
+               href="{% url 'homepage:about' %}">О сервисе</a>
         </div>
     </div>
 </nav>
