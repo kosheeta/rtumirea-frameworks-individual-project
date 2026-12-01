@@ -8,12 +8,15 @@
         </div>
         <div>
             <a href="{% url 'sources:search' %}" class="btn btn-outline-primary">Поиск</a>
-            <a href="{% url 'sources:create' %}" class="btn btn-primary">Добавить источник</a>
+            {% if user.is_authenticated %}
+                <a href="{% url 'sources:create' %}" class="btn btn-primary">Добавить источник</a>
+            {% endif %}
         </div>
     </div>
     <form method="get" class="row g-2 align-items-end mb-3" novalidate>
         {% for field in form %}
-            {% if field.name == "fresh" %}
+            {% if field.name == "mine" and not user.is_authenticated %}
+            {% elif field.name == "fresh" or field.name == "mine" %}
                 <div class="col-md-2">
                     <div class="form-check mb-2">
                         {{ field }}

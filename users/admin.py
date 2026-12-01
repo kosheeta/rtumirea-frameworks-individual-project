@@ -1,4 +1,5 @@
 from django.contrib import admin
+from django.contrib.auth.admin import UserAdmin
 from django.db.models import Count
 
 from researches.models import Research
@@ -15,11 +16,22 @@ class ResearchInline(admin.TabularInline):
 
 
 @admin.register(User)
-class UserAdmin(admin.ModelAdmin):
-    list_display = ("name", "email", "researches_count", "sources_count")
-    search_fields = ("name", "email")
+class CustomUserAdmin(UserAdmin):
+    list_display = (
+        "username", "name", "email", "researches_count", "sources_count",
+        "is_staff", "is_active",
+    )
+    list_display_links = ("username", "name")
+    search_fields = ("username", "name", "email")
     ordering = ("name",)
+    list_per_page = 20
     inlines = (ResearchInline,)
+    fieldsets = UserAdmin.fieldsets + (  # type: ignore[operator]
+        ("Дополнительная информация", {"fields": ("name",)}),
+    )
+    add_fieldsets = UserAdmin.add_fieldsets + (
+        ("Дополнительная информация", {"fields": ("name", "email")}),
+    )
 
     def get_queryset(self, request):
         return super().get_queryset(request).annotate(

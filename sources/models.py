@@ -1,13 +1,13 @@
 from datetime import date
-from typing import ClassVar
+from typing import TYPE_CHECKING, ClassVar
 
+from django.conf import settings
 from django.db import models
 from django.db.models import F, Value
 from django.db.models.functions import Concat
 from django.urls import reverse
 
 from researches.models import Research
-from users.models import User
 
 
 def fresh_border_year():
@@ -44,7 +44,7 @@ class Source(models.Model):
         verbose_name="Исследование",
     )
     user = models.ForeignKey(
-        User,
+        settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
         related_name="sources",
         verbose_name="Добавил",
@@ -72,6 +72,9 @@ class Source(models.Model):
 
     # as_manager() даёт менеджер с методами SourceQuerySet,
     # аннотация нужна чтобы ide видела with_related(), fresh() и т.д.
+    if TYPE_CHECKING:
+        user_id: int
+
     objects: ClassVar[SourceQuerySet] = (  # pyright: ignore
         SourceQuerySet.as_manager()  # pyright: ignore
     )
@@ -91,6 +94,17 @@ class Source(models.Model):
             return "требует проверки"
         return "устаревший"
 
+    def can_edit(self, user):
+        # править может владелец исследования, тот кто добавил,
+        # или модератор
+        if not user.is_authenticated:
+            return False
+        return (
+            self.user_id == user.pk
+            or self.research.belongs_to(user)
+            or user.has_perm("sources.moderate_source")
+        )
+
     def format_citation(self):
         return f"{self.author} {self.title} ({self.year}). {self.url}"
 
@@ -104,3 +118,6 @@ class Source(models.Model):
         ordering = ["-year", "title"]
         verbose_name = "Источник"
         verbose_name_plural = "Источники"
+        permissions = [
+            ("moderate_source", "Может изменять любые источники"),
+        ]

@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+
+{% block title %}403 – доступ запрещён{% endblock %}
+
+{% block content %}
+    <h1 class="text-danger">403 – доступ запрещён</h1>
+    <p>Изменять эту запись может только её владелец или модератор.</p>
+    <a href="{% url 'homepage:index' %}" class="btn btn-primary">На главную</a>
+{% endblock %}

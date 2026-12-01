@@ -1,4 +1,7 @@
 from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.contrib.auth.mixins import LoginRequiredMixin
+from django.core.exceptions import PermissionDenied
 from django.contrib.messages.views import SuccessMessageMixin
 from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect
@@ -12,7 +15,7 @@ from django.views.generic import (
 )
 
 from researches.models import Research
-from sourcehub.utils import DataMixin
+from sourcehub.utils import DataMixin, OwnerRequiredMixin
 
 from .forms import SourceFilterForm, SourceForm
 from .models import Source
@@ -50,6 +53,8 @@ class SourceListView(DataMixin, ListView):
                 sources = sources.filter(year__lte=data["year_to"])
             if data["fresh"]:
                 sources = sources.fresh()
+            if data["mine"] and self.request.user.is_authenticated:
+                sources = sources.filter(research__user=self.request.user)
             sort = data["sort"] or "new"
         elif self.form.is_bound:
             # при ошибках в форме показываем пустой список, а не всё подряд
@@ -104,10 +109,22 @@ class SourceDetailView(DataMixin, DetailView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        return self.get_mixin_context(context, title=self.object.title)
+        return self.get_mixin_context(
+            context, title=self.object.title,
+            can_edit=self.object.can_edit(self.request.user),
+        )
 
 
-class SourceCreateView(SuccessMessageMixin, DataMixin, CreateView):
+class FormUserMixin:
+    # передаём пользователя в форму, чтобы ограничить список исследований
+    def get_form_kwargs(self):
+        kwargs = super().get_form_kwargs()  # type: ignore[misc]
+        kwargs["user"] = self.request.user  # type: ignore[attr-defined]
+        return kwargs
+
+
+class SourceCreateView(LoginRequiredMixin, SuccessMessageMixin, FormUserMixin,
+                       DataMixin, CreateView):
     model = Source
     form_class = SourceForm
     template_name = "sources/source_form.html"
@@ -120,11 +137,18 @@ class SourceCreateView(SuccessMessageMixin, DataMixin, CreateView):
         slug = self.request.GET.get("research")
         research = Research.objects.filter(slug=slug).first()
         if research:
-            initial.update({"research": research, "user": research.user})
+            initial["research"] = research
         return initial
 
+    def get_form_kwargs(self):
+        # тот, кто добавил источник, берётся из сессии
+        kwargs = super().get_form_kwargs()
+        kwargs["instance"] = Source(user=self.request.user)
+        return kwargs
 
-class SourceUpdateView(SuccessMessageMixin, DataMixin, UpdateView):
+
+class SourceUpdateView(OwnerRequiredMixin, SuccessMessageMixin, FormUserMixin,
+                       DataMixin, UpdateView):
     model = Source
     form_class = SourceForm
     template_name = "sources/source_form.html"
@@ -134,7 +158,8 @@ class SourceUpdateView(SuccessMessageMixin, DataMixin, UpdateView):
     success_message = "Изменения сохранены"
 
 
-class SourceDeleteView(SuccessMessageMixin, DataMixin, DeleteView):
+class SourceDeleteView(OwnerRequiredMixin, SuccessMessageMixin, DataMixin,
+                       DeleteView):
     object: Source
     model = Source
     template_name = "sources/source_confirm_delete.html"
@@ -147,9 +172,12 @@ class SourceDeleteView(SuccessMessageMixin, DataMixin, DeleteView):
         return self.object.research.get_absolute_url()
 
 
+@login_required
 @require_POST
 def source_exclude(request, source_id):
     source = get_object_or_404(Source, pk=source_id)
+    if not source.can_edit(request.user):
+        raise PermissionDenied
     if source.status == Source.Status.EXCLUDED:
         source.status = Source.Status.NEW
         messages.info(request, "Источник возвращён в исследование")

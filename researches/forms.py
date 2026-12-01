@@ -6,18 +6,15 @@ from .models import Research
 class ResearchForm(forms.ModelForm):
     class Meta:
         model = Research
-        fields = ("user", "title", "slug", "description", "cover")
+        fields = ("title", "slug", "description", "cover")
         widgets = {
             "description": forms.Textarea(attrs={"rows": 4}),
         }
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        for name, field in self.fields.items():
-            if isinstance(field.widget, forms.Select):
-                field.widget.attrs["class"] = "form-select"
-            else:
-                field.widget.attrs["class"] = "form-control"
+        for field in self.fields.values():
+            field.widget.attrs["class"] = "form-control"
 
     def clean_title(self):
         title = " ".join(self.cleaned_data["title"].split())

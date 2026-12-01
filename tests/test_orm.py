@@ -9,8 +9,12 @@ from users.models import User
 
 @pytest.fixture
 def data(db):
-    anna = User.objects.create(name="Иванова Анна", email="anna@example.com")
-    ivan = User.objects.create(name="Петров Иван", email="ivan@example.com")
+    anna = User.objects.create_user(
+        username="anna", name="Иванова Анна", email="anna@example.com"
+    )
+    ivan = User.objects.create_user(
+        username="ivan", name="Петров Иван", email="ivan@example.com"
+    )
     research = Research.objects.create(user=anna, title="Анализ данных")
     Source.objects.create(
         research=research, user=anna, author="Иванов И. И.",

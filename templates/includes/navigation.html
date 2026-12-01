@@ -18,6 +18,20 @@
             <a class="nav-link {% if request.resolver_match.url_name == 'about' %}active{% endif %}"
                href="{% url 'homepage:about' %}">О сервисе</a>
         </div>
+        <div class="navbar-nav ms-auto align-items-center">
+            {% if user.is_authenticated %}
+                <a class="nav-link" href="{% url 'users:profile' %}">
+                    {{ user }}{% if is_moderator %} <span class="badge bg-warning text-dark">модератор</span>{% endif %}
+                </a>
+                <form method="post" action="{% url 'users:logout' %}" class="d-inline">
+                    {% csrf_token %}
+                    <button class="btn btn-link nav-link">Выйти</button>
+                </form>
+            {% else %}
+                <a class="nav-link" href="{% url 'users:login' %}">Войти</a>
+                <a class="nav-link" href="{% url 'users:register' %}">Регистрация</a>
+            {% endif %}
+        </div>
     </div>
 </nav>
 {% endwith %}

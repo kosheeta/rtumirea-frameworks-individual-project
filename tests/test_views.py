@@ -9,7 +9,9 @@ from users.models import User
 
 @pytest.fixture
 def data(db):
-    user = User.objects.create(name="Иванова Анна", email="anna@example.com")
+    user = User.objects.create_user(
+        username="anna", name="Иванова Анна", email="anna@example.com"
+    )
     research = Research.objects.create(user=user, title="Анализ данных")
     for number in range(7):
         Source.objects.create(
@@ -51,6 +53,7 @@ def test_detail_view_title_and_404(client, data):
 
 def test_create_view_initial(client, data):
     """CreateView подставляет исследование из параметра"""
+    client.force_login(data["user"])
     response = client.get(
         reverse("sources:create"), {"research": data["research"].slug}
     )

@@ -244,6 +244,52 @@ python db/import_sqlite_to_orm.py
 Загруженные файлы хранятся в `MEDIA_ROOT = media/` (в Git не попадают),
 в режиме разработки раздаются по `MEDIA_URL = /media/`. Нужен Pillow.
 
+## Пользователи и доступ (ПР14)
+
+`users.User` унаследован от `AbstractUser` (логин, пароль, права, группы)
+и дополнен полем `name`, `email` уникальный. В настройках
+`AUTH_USER_MODEL = "users.User"`, внешние ключи исследований и источников
+ссылаются на `settings.AUTH_USER_MODEL`. Миграции и база при переходе
+пересозданы, данные снова переносятся `db/import_sqlite_to_orm.py`:
+логин — часть email до `@`, пароль не задан (задать его можно через
+«Забыли пароль?»).
+
+Страницы (`/users/...`):
+
+- `login/`, `logout/` (выход только POST) — `LoginView` с формой
+  `LoginForm` на основе `AuthenticationForm`;
+- `register/` → `register-done/` — регистрация (`CustomUserCreationForm`
+  на основе `UserCreationForm`, проверка уникальности email);
+- `profile/`, `profile/edit/` — свой профиль и его редактирование;
+- `password-change/` — смена пароля;
+- `password-reset/` и далее — восстановление пароля по email.
+
+Письма не отправляются, а сохраняются в `sent_emails/` (файловый
+почтовый бэкенд, каталог не попадает в Git).
+
+Права доступа:
+
+- смотреть исследования, источники и статистику могут все;
+- добавлять исследования и источники — только после входа, владелец
+  (`user`) назначается на сервере из `request.user`;
+- источник добавляется только в своё исследование;
+- изменять, исключать и удалять может владелец исследования, тот кто
+  добавил источник, или модератор (`OwnerRequiredMixin` =
+  `LoginRequiredMixin` + `UserPassesTestMixin`), иначе ответ 403;
+- кнопки правки в шаблонах видны только тем, у кого есть право;
+- фильтр «Мои исследования» в списке источников.
+
+Модераторы — группа «Модераторы» с собственным разрешением
+`sources.moderate_source` («Может изменять любые источники»). Группа
+создаётся и пользователи добавляются командой:
+
+```
+python manage.py create_moderators ivanova petrov
+```
+
+Собственные страницы ошибок: `homepage/404.html`, `templates/403.html`,
+`templates/403_csrf.html`, `templates/500.html`.
+
 ## Классовые представления (ПР13)
 
 Все страницы, кроме `source_exclude` (одно POST-действие) и обработчика
@@ -364,6 +410,8 @@ pip install -r requirements.txt
 ```
 python manage.py migrate
 python db/import_sqlite_to_orm.py
+python manage.py createsuperuser
+python manage.py create_moderators
 python manage.py runserver
 ```
 

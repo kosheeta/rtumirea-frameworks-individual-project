@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+
+{% block title %}Ошибка проверки формы{% endblock %}
+
+{% block content %}
+    <h1 class="text-danger">403 – ошибка проверки CSRF</h1>
+    <p>Форма устарела или была отправлена не с этого сайта. Обновите страницу и попробуйте ещё раз.</p>
+    <a href="{% url 'homepage:index' %}" class="btn btn-primary">На главную</a>
+{% endblock %}

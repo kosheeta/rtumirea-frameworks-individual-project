@@ -37,6 +37,7 @@ class SourceFilterForm(forms.Form):
     year_from = forms.IntegerField(required=False, label="С года")
     year_to = forms.IntegerField(required=False, label="По год")
     fresh = forms.BooleanField(required=False, label="Без устаревших")
+    mine = forms.BooleanField(required=False, label="Мои исследования")
     sort = forms.ChoiceField(
         choices=SORT_CHOICES, required=False, label="Сортировка"
     )
@@ -44,7 +45,7 @@ class SourceFilterForm(forms.Form):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         for name, field in self.fields.items():
-            if name == "fresh":
+            if name in ("fresh", "mine"):
                 field.widget.attrs["class"] = "form-check-input"
             elif isinstance(field.widget, forms.Select):
                 field.widget.attrs["class"] = "form-select"
@@ -85,8 +86,7 @@ class SourceForm(forms.ModelForm):
 
     class Meta:
         model = Source
-        fields = ("research", "user", "author", "title", "year", "url",
-                  "status")
+        fields = ("research", "author", "title", "year", "url", "status")
         widgets = {
             "title": forms.TextInput(
                 attrs={"placeholder": "Название книги или статьи"}
@@ -94,13 +94,22 @@ class SourceForm(forms.ModelForm):
             "url": forms.URLInput(attrs={"placeholder": "https://"}),
         }
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, user=None, **kwargs):
         super().__init__(*args, **kwargs)
         for field in self.fields.values():
             if isinstance(field.widget, forms.Select):
                 field.widget.attrs["class"] = "form-select"
             else:
                 field.widget.attrs["class"] = "form-control"
+        # источник можно добавить только в своё исследование,
+        # модератор выбирает из всех
+        research_field = self.fields["research"]
+        if (
+            isinstance(research_field, forms.ModelChoiceField)
+            and user is not None
+            and not user.has_perm("sources.moderate_source")
+        ):
+            research_field.queryset = Research.objects.filter(user=user)
 
     def clean_title(self):
         return " ".join(self.cleaned_data["title"].split())

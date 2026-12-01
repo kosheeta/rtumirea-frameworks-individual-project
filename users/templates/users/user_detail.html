@@ -1,8 +1,24 @@
 {% extends "base.html" %}
 
 {% block content %}
-    <h1>{{ user_obj.name }}</h1>
-    <p>Email: {{ user_obj.email }}</p>
+    <div class="d-flex justify-content-between align-items-start">
+        <div>
+            <h1>{{ user_obj.name }}</h1>
+            <p class="text-muted">@{{ user_obj.username }} · на сайте с {{ user_obj.date_joined|date:"d.m.Y" }}</p>
+        </div>
+        {% if is_own_profile %}
+            <div>
+                <a href="{% url 'users:profile_edit' %}" class="btn btn-outline-primary">Редактировать профиль</a>
+                <a href="{% url 'users:password_change' %}" class="btn btn-outline-secondary">Сменить пароль</a>
+            </div>
+        {% endif %}
+    </div>
+    {% if is_own_profile %}
+        <p>Email: {{ user_obj.email }}</p>
+        {% if user_obj.first_name or user_obj.last_name %}
+            <p>ФИО: {{ user_obj.last_name }} {{ user_obj.first_name }}</p>
+        {% endif %}
+    {% endif %}
     <p>Добавлено источников: {{ sources_count }}</p>
     <h4>Исследования</h4>
     <ul class="list-group mb-3">

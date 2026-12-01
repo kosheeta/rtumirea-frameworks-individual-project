@@ -18,7 +18,9 @@ GIF = (
 
 @pytest.fixture
 def data(db):
-    user = User.objects.create(name="Иванова Анна", email="anna@example.com")
+    user = User.objects.create_user(
+        username="anna", name="Иванова Анна", email="anna@example.com"
+    )
     research = Research.objects.create(user=user, title="Анализ данных")
     source = Source.objects.create(
         research=research, user=user, author="Иванов И. И.",
@@ -30,7 +32,6 @@ def data(db):
 def source_data(data, **changes):
     values = {
         "research": data["research"].pk,
-        "user": data["user"].pk,
         "author": "Петров П. П.",
         "title": "Новая книга",
         "year": 2023,
@@ -51,7 +52,9 @@ def test_filter_form_years(db):
 
 def test_source_form_validation(data):
     """Проверка года, автора и дубликатов"""
-    assert SourceForm(source_data(data)).is_valid()
+    assert SourceForm(source_data(data)).is_valid(), SourceForm(
+        source_data(data)
+    ).errors
     form = SourceForm(source_data(data, year=3000))
     assert "year" in form.errors
     form = SourceForm(source_data(data, author="123"))
@@ -74,13 +77,16 @@ def test_edit_keeps_same_source_valid(data):
 
 def test_create_source_view(client, data):
     """Источник создаётся через POST и появляется в базе"""
+    client.force_login(data["user"])
     response = client.post(reverse("sources:create"), source_data(data))
     assert response.status_code == 302
-    assert Source.objects.filter(title="Новая книга").exists()
+    source = Source.objects.get(title="Новая книга")
+    assert source.user == data["user"]
 
 
 def test_invalid_form_not_saved(client, data):
     """С ошибками форма показывается снова и ничего не сохраняет"""
+    client.force_login(data["user"])
     response = client.post(
         reverse("sources:create"), source_data(data, year="")
     )
@@ -90,6 +96,7 @@ def test_invalid_form_not_saved(client, data):
 
 def test_edit_and_exclude(client, data):
     """Редактирование и исключение источника"""
+    client.force_login(data["user"])
     source = data["source"]
     client.post(
         reverse("sources:edit", args=[source.pk]),
@@ -107,6 +114,7 @@ def test_edit_and_exclude(client, data):
 
 def test_delete_and_404(client, data):
     """Удаление через POST, несуществующий объект даёт 404"""
+    client.force_login(data["user"])
     source = data["source"]
     client.post(reverse("sources:delete", args=[source.pk]))
     assert not Source.objects.exists()
@@ -119,8 +127,8 @@ def test_research_with_cover(client, data, settings, tmp_path):
     """Исследование создаётся с картинкой"""
     settings.MEDIA_ROOT = tmp_path
     cover = SimpleUploadedFile("cover.gif", GIF, content_type="image/gif")
+    client.force_login(data["user"])
     response = client.post(reverse("researches:create"), {
-        "user": data["user"].pk,
         "title": "Нейросети в медицине",
         "slug": "",
         "description": "Статья",

@@ -1,9 +1,9 @@
 from typing import TYPE_CHECKING
 
+from django.conf import settings
 from django.db import models
 from django.urls import reverse
 
-from users.models import User
 
 from .utils import make_slug
 
@@ -15,7 +15,7 @@ if TYPE_CHECKING:
 
 class Research(models.Model):
     user = models.ForeignKey(
-        User,
+        settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
         related_name="researches",
         verbose_name="Владелец",
@@ -41,7 +41,14 @@ class Research(models.Model):
         sources: RelatedManager[Source]
 
     def belongs_to(self, user):
-        return self.user_id == user.id
+        return self.user_id == user.pk
+
+    def can_edit(self, user):
+        if not user.is_authenticated:
+            return False
+        return self.belongs_to(user) or user.has_perm(
+            "sources.moderate_source"
+        )
 
     def save(self, *args, **kwargs):
         if not self.slug:

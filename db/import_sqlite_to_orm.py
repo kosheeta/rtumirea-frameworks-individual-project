@@ -28,10 +28,19 @@ def read_rows(conn, table):
 def transfer(conn):
     # порядок важен: сначала независимые таблицы
     for row in read_rows(conn, "users"):
-        User.objects.update_or_create(
+        # логин берём из email, пароль не задаём: пользователь
+        # восстановит его через «Забыли пароль?»
+        user, created = User.objects.update_or_create(
             id=row["id"],
-            defaults={"name": row["name"], "email": row["email"]},
+            defaults={
+                "username": row["email"].split("@")[0],
+                "name": row["name"],
+                "email": row["email"],
+            },
         )
+        if created:
+            user.set_unusable_password()
+            user.save(update_fields=["password"])
     for row in read_rows(conn, "researches"):
         Research.objects.update_or_create(
             id=row["id"],

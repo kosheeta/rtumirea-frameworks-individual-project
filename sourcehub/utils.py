@@ -1,3 +1,6 @@
+from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
+
+
 class DataMixin:
     # общие настройки для классовых представлений проекта
     title_page = None
@@ -20,3 +23,11 @@ class DataMixin:
             context["title"] = self.title_page
         context.update(kwargs)
         return context
+
+
+class OwnerRequiredMixin(LoginRequiredMixin, UserPassesTestMixin):
+    # изменять объект может только владелец или модератор,
+    # у модели должен быть метод can_edit(user)
+    def test_func(self):
+        obj = self.get_object()  # type: ignore[attr-defined]
+        return obj.can_edit(self.request.user)  # type: ignore[attr-defined]
