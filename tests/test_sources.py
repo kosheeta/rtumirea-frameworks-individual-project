@@ -12,6 +12,8 @@ from models.sources import (
     sort_sources_by_year,
 )
 
+pytestmark = pytest.mark.console
+
 
 @pytest.fixture
 def user():

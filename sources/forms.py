@@ -83,6 +83,12 @@ class SourceForm(forms.ModelForm):
     year = forms.IntegerField(
         label="Год публикации", validators=[validate_year]
     )
+    url = forms.URLField(
+        # assume_scheme есть в django 5, но нет в заглушках типов
+        label="Ссылка", required=False,
+        assume_scheme="https",  # pyright: ignore[reportCallIssue]
+        widget=forms.URLInput(attrs={"placeholder": "https://"}),
+    )
 
     class Meta:
         model = Source
@@ -91,7 +97,6 @@ class SourceForm(forms.ModelForm):
             "title": forms.TextInput(
                 attrs={"placeholder": "Название книги или статьи"}
             ),
-            "url": forms.URLInput(attrs={"placeholder": "https://"}),
         }
 
     def __init__(self, *args, user=None, **kwargs):

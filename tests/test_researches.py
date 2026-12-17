@@ -1,10 +1,14 @@
 """Тесты класса Research и функций работы с исследованиями"""
+import pytest
+
 from models import Research, User
 from models.researches import (
     add_research,
     find_research,
     get_user_researches,
 )
+
+pytestmark = pytest.mark.console
 
 
 def test_research_creation():

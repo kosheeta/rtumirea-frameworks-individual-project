@@ -5,7 +5,7 @@ from django.db import models
 from django.urls import reverse
 
 
-from .utils import make_slug
+from .utils import RESERVED_SLUGS, make_slug
 
 if TYPE_CHECKING:
     from django.db.models.manager import RelatedManager
@@ -55,9 +55,9 @@ class Research(models.Model):
             base = make_slug(self.title) or "research"
             slug = base
             number = 2
-            while Research.objects.filter(slug=slug).exclude(
-                pk=self.pk
-            ).exists():
+            while slug in RESERVED_SLUGS or Research.objects.filter(
+                slug=slug
+            ).exclude(pk=self.pk).exists():
                 slug = f"{base}-{number}"
                 number += 1
             self.slug = slug

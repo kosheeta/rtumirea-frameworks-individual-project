@@ -1,4 +1,6 @@
 """Тесты функций сохранения и загрузки данных"""
+import pytest
+
 from models import Research, Source, User
 from storage import (
     load_json,
@@ -10,6 +12,8 @@ from storage import (
     save_sources,
     save_users,
 )
+
+pytestmark = pytest.mark.console
 
 
 def test_save_and_load_json(tmp_path):

@@ -1,6 +1,7 @@
 from django import forms
 
 from .models import Research
+from .utils import RESERVED_SLUGS
 
 
 class ResearchForm(forms.ModelForm):
@@ -15,6 +16,12 @@ class ResearchForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         for field in self.fields.values():
             field.widget.attrs["class"] = "form-control"
+
+    def clean_slug(self):
+        slug = self.cleaned_data["slug"]
+        if slug in RESERVED_SLUGS:
+            raise forms.ValidationError("Этот адрес занят, выберите другой")
+        return slug
 
     def clean_title(self):
         title = " ".join(self.cleaned_data["title"].split())

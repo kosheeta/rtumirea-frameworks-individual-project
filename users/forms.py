@@ -15,14 +15,17 @@ class LoginForm(AuthenticationForm):
         add_bootstrap(self)
         self.fields["username"].label = "Логин"
 
-    def confirm_login_allowed(self, user):
-        # без пароля (импортированные пользователи) войти нельзя
-        super().confirm_login_allowed(user)
-        if not user.has_usable_password():
+    def clean(self):
+        # у импортированных пользователей пароля нет, authenticate()
+        # для них всегда неудачен, поэтому подсказываем отдельно
+        username = self.cleaned_data.get("username")
+        user = User.objects.filter(username=username).first()
+        if user is not None and not user.has_usable_password():
             raise forms.ValidationError(
                 "Для этой учётной записи нужно задать пароль "
                 "через «Забыли пароль?»"
             )
+        return super().clean()
 
 
 class CustomUserCreationForm(UserCreationForm):

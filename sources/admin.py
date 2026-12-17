@@ -1,4 +1,5 @@
 from django.contrib import admin
+from django.db import models
 
 from .models import Source
 
@@ -31,6 +32,7 @@ class SourceAdmin(admin.ModelAdmin):
     autocomplete_fields = ("research", "user")
     actions = (mark_checked, mark_excluded)
     list_per_page = 20
+    formfield_overrides = {models.URLField: {"assume_scheme": "https"}}
     fieldsets = (
         (None, {"fields": ("research", "user", "status")}),
         ("Описание источника", {"fields": ("author", "title", "year", "url")}),

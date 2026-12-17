@@ -388,7 +388,8 @@ python manage.py createsuperuser
 - `utils.py` — вспомогательные функции безопасного ввода;
 - `data/` — JSON-файлы данных (`users.json`, `researches.json`,
   `sources.json`);
-- `tests/` — автоматизированные тесты pytest (`test_users.py`,
+- `conftest.py`, `pytest.ini`, `*/tests/` — тесты Django-части;
+- `tests/` — тесты консольной версии (`test_users.py`,
   `test_researches.py`, `test_sources.py`, `test_storage.py`).
 
 ## Требования
@@ -423,11 +424,54 @@ python manage.py runserver
 python main.py
 ```
 
-## Запуск тестов
+## Автоматизированные тесты (ПР15)
+
+Тесты написаны на pytest с плагином pytest-django. Настройки в
+`pytest.ini`: модуль настроек `sourcehub.settings`, тестами считаются
+файлы `test_*.py`, поиск от корня проекта, подробный вывод (`-v`),
+зарегистрированы маркеры `access` и `console`.
+
+Структура:
+
+- `conftest.py` — общие фикстуры: пользователи (`user`, `another_user`,
+  `moderator`), исследования, источники (актуальный, устаревший,
+  исключённый, набор для пагинации) и клиенты с выполненным входом
+  (`user_client`, `another_client`, `moderator_client`);
+- `<приложение>/tests/test_models.py` — модели и их методы;
+- `sources/tests/test_managers.py` — методы `SourceQuerySet`;
+- `<приложение>/tests/test_forms.py` — валидация и сохранение форм;
+- `<приложение>/tests/test_urls.py` — имена маршрутов, доступность
+  страниц, 404;
+- `<приложение>/tests/test_views.py` — содержимое страниц, контекст,
+  создание, изменение, удаление, регистрация, вход, пароли;
+- `sources/tests/test_access.py` — разграничение доступа (маркер
+  `access`);
+- `tests/` — тесты консольной версии и базы sqlite3 из ПР3–ПР7
+  (маркер `console`).
+
+Тесты работают с отдельной тестовой базой, которую pytest-django
+создаёт и удаляет сам, рабочая `db.sqlite3` не меняется.
 
 ```
-pytest
+pytest                                  # все тесты
+pytest sources/tests/test_forms.py      # один файл
+pytest -m access                        # только проверки доступа
+pytest -m "not console"                 # без консольной версии
+pytest -k register                      # по части имени
+pytest --lf                             # только упавшие в прошлый раз
+pytest --collect-only -q                # какие тесты найдены
 ```
+
+Ошибки, найденные тестами и исправленные:
+
+- исследование с названием «Create» получало адрес `/researches/create/`,
+  совпадающий со страницей создания, и открыть его было нельзя — адрес
+  `create` теперь зарезервирован;
+- пользователь без пароля (перенесённый импортом) при входе не видел
+  подсказку про восстановление пароля — проверка перенесена в `clean()`
+  формы входа;
+- предупреждения Django 6.0 про схему ссылок — у полей ссылок явно задан
+  `assume_scheme="https"`.
 
 ## Проверка качества кода
 

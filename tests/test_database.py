@@ -6,6 +6,8 @@ import pytest
 from db.database import RELEVANCE, fetch_all, fetch_one, get_connection
 from db.import_json import import_all
 
+pytestmark = pytest.mark.console
+
 
 @pytest.fixture
 def db_path(tmp_path):

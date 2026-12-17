@@ -9,6 +9,10 @@ LETTERS = {
 }
 
 
+# эти адреса заняты страницами приложения researches
+RESERVED_SLUGS = {"create"}
+
+
 def make_slug(text):
     latin = "".join(
         LETTERS[char] if char in LETTERS else char for char in text.lower()

@@ -1,6 +1,10 @@
 """Тесты класса User и функций работы с пользователями"""
+import pytest
+
 from models import User
 from models.users import add_user, find_user, find_user_by_id
+
+pytestmark = pytest.mark.console
 
 
 def test_user_creation():
